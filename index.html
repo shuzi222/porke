@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="德州之王：本地运行的德州扑克胜率与策略参考工具，支持翻前参考范围、底池赔率、胜率模拟和牌局记录。">
+  <title>德州之王 · 德州扑克策略教练</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2218'/%3E%3Ctext x='32' y='47' font-family='Georgia,serif' font-size='42' text-anchor='middle' fill='%23e0bd6b'%3E%E2%99%A0%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">♠</div>
+        <div>
+          <h1>德州之王</h1>
+          <p>德州扑克 · 策略教练</p>
+        </div>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="功能导航">
+        <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="analyze">决策分析</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="charts">起手牌表</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="history">牌局记录</button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-tab="guide">说明</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- =============================== 决策分析 =============================== -->
+      <section class="view active" id="view-analyze" role="tabpanel" aria-label="决策分析">
+        <div class="layout">
+          <section class="card setup-card" id="setupCard" aria-label="牌局设置">
+            <div class="card-heading">
+              <div>
+                <h2>牌局设置</h2>
+                <p class="muted">选出手牌和公共牌，填好底池与下注，再选一个对手范围。</p>
+              </div>
+              <button type="button" class="btn ghost small" id="btnClearBoard">清空手牌与公共牌</button>
+            </div>
+
+            <div class="block">
+              <div class="block-head">
+                <span class="block-title">我的手牌</span>
+                <span class="block-sub">Hero</span>
+              </div>
+              <div class="card-slots hero-slots" id="heroSlots" aria-label="我的手牌"></div>
+            </div>
+
+            <div class="block">
+              <div class="block-head">
+                <span class="block-title">公共牌</span>
+                <span class="badge" id="streetBadge">翻前</span>
+              </div>
+              <div class="board-groups">
+                <div class="board-group">
+                  <span class="group-label">翻牌</span>
+                  <div class="card-slots small" id="flopSlots"></div>
+                </div>
+                <div class="board-group">
+                  <span class="group-label">转牌</span>
+                  <div class="card-slots small" id="turnSlots"></div>
+                </div>
+                <div class="board-group">
+                  <span class="group-label">河牌</span>
+                  <div class="card-slots small" id="riverSlots"></div>
+                </div>
+              </div>
+              <p class="hint" id="boardHint">可以先不选公共牌；选了翻牌 3 张后，转牌和河牌才可选。</p>
+            </div>
+
+            <div class="block">
+              <div class="block-head">
+                <span class="block-title">牌局信息</span>
+                <span class="block-sub">单位：BB（或统一筹码单位）</span>
+              </div>
+              <div class="form-grid">
+                <label class="field">对手数量
+                  <select id="opponents" aria-label="对手数量"></select>
+                </label>
+                <label class="field preflop-field" id="fieldTable">桌型
+                  <select id="tableSize" aria-label="桌型"></select>
+                </label>
+                <label class="field preflop-field" id="fieldPosition">我的位置
+                  <select id="position" aria-label="我的位置"></select>
+                </label>
+                <label class="field preflop-field" id="fieldScenario">翻前情况
+                  <select id="scenario" aria-label="翻前情况"></select>
+                </label>
+                <label class="field preflop-field" id="fieldRaiser">对手位置
+                  <select id="raiserPosition" aria-label="对手位置"></select>
+                </label>
+                <label class="field">底池
+                  <span class="money-input"><input id="potBefore" type="number" min="0" step="0.5" inputmode="decimal" aria-label="底池"><span class="unit">BB</span></span>
+                </label>
+                <label class="field">对手下注 / 需跟注
+                  <span class="money-input"><input id="bet" type="number" min="0" step="0.5" inputmode="decimal" aria-label="对手下注或需要跟注"><span class="unit">BB</span></span>
+                </label>
+                <label class="field">有效筹码
+                  <span class="money-input"><input id="stack" type="number" min="1" step="1" inputmode="decimal" aria-label="有效筹码"><span class="unit">BB</span></span>
+                </label>
+              </div>
+              <p class="hint" id="potHint">底池填“对手下注前”的底池；没有面对下注时填 0。有效筹码填你当前剩余的全部筹码（含本次跟注要用的部分）。</p>
+              <p class="hint field-note hidden" id="raiserHint"></p>
+            </div>
+
+            <div class="block">
+              <div class="block-head">
+                <span class="block-title">对手范围与计算</span>
+              </div>
+              <div class="form-grid">
+                <label class="field">对手范围
+                  <select id="rangePreset" aria-label="对手范围"></select>
+                </label>
+                <label class="field">模拟次数
+                  <select id="iterations" aria-label="模拟次数"></select>
+                </label>
+              </div>
+              <div class="range-custom hidden" id="customRangeWrap">
+                <textarea id="customRange" rows="2" spellcheck="false" aria-label="自定义对手范围" placeholder="例如：JJ+, AQs+, AKo, KQs"></textarea>
+              </div>
+              <p class="range-meta" id="rangeMeta"></p>
+              <p class="hint" id="rangeHint">所有对手都按这个范围独立估算；对手范围越准确，权益和建议越可靠。</p>
+            </div>
+
+            <div class="actions">
+              <button type="button" class="btn primary" id="btnAnalyze">开始分析</button>
+              <button type="button" class="btn ghost" id="btnDemo">示例牌局</button>
+            </div>
+            <div class="form-error hidden" id="formError" role="alert"></div>
+          </section>
+
+          <section class="card result-card" id="resultPanel" aria-live="polite" aria-label="分析结果"></section>
+        </div>
+      </section>
+
+      <!-- =============================== 起手牌表 =============================== -->
+      <section class="view" id="view-charts" role="tabpanel" aria-label="起手牌表">
+        <div class="section-heading">
+          <h2>起手牌范围表</h2>
+          <p class="muted">6/9 人桌、100BB 现金局的常见参考范围。红色为加注 / 3bet / 4bet，绿色为跟注，灰色为弃牌；金色描边是当前手牌。</p>
+        </div>
+        <div class="charts-layout">
+          <aside class="card chart-controls">
+            <h3>选择局面</h3>
+            <label class="field">桌型
+              <select id="chartTableSize" aria-label="起手牌表的桌型"></select>
+            </label>
+            <label class="field">我的位置
+              <select id="chartPosition" aria-label="起手牌表的位置"></select>
+            </label>
+            <label class="field">翻前情况
+              <select id="chartScenario" aria-label="起手牌表的翻前情况"></select>
+            </label>
+            <label class="field hidden" id="chartRaiserField">对手位置
+              <select id="chartRaiserPosition" aria-label="起手牌表的对手位置"></select>
+            </label>
+            <div class="chart-summary" id="chartSummary"></div>
+            <div class="legend" id="chartLegend"></div>
+            <p class="hint" id="chartNote"></p>
+          </aside>
+          <div class="card chart-display">
+            <div class="chart-display-head">
+              <h3 id="chartTitle">起手牌范围</h3>
+              <span class="muted" id="chartSubtitle"></span>
+            </div>
+            <div class="range-grid-wrap" id="rangeGridWrap"></div>
+            <div class="chart-cell-info" id="chartCellInfo">点击格子查看该手牌属于哪个行动范围。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =============================== 牌局记录 =============================== -->
+      <section class="view" id="view-history" role="tabpanel" aria-label="牌局记录">
+        <div class="section-heading row">
+          <div>
+            <h2>牌局记录</h2>
+            <p class="muted">记录只保存在这个浏览器里，最多保留最近 50 条。清理浏览器数据或换设备会丢失，建议导出 JSON 备份。</p>
+          </div>
+          <div class="heading-actions">
+            <button type="button" class="btn ghost small" id="btnImportHistory">导入 JSON</button>
+            <button type="button" class="btn ghost small" id="btnExportHistory">导出 JSON</button>
+            <button type="button" class="btn ghost small danger" id="btnClearHistory">清空全部</button>
+            <input type="file" id="historyImport" accept="application/json,.json" hidden>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+
+      <!-- =============================== 说明 =============================== -->
+      <section class="view" id="view-guide" role="tabpanel" aria-label="说明">
+        <div class="section-heading">
+          <h2>怎么用、怎么理解结果</h2>
+          <p class="muted">德州之王是一个本地运行的德州扑克策略参考工具，不连接任何线上平台，也不会自动操作任何账户。</p>
+        </div>
+        <div class="guide-grid">
+          <article class="card guide-card">
+            <h3>一分钟上手</h3>
+            <ol>
+              <li>点“我的手牌”的两个槽，选两张牌；再按顺序选择公共牌。可以只选翻牌，也可以一直选到河牌。</li>
+              <li>填对手数量、底池、对手本次下注和你的有效筹码。翻前还要选桌型、位置和翻前情况。</li>
+              <li>选一个对手范围（不确定就先用“标准”），点“开始分析”。</li>
+              <li>看建议、权益、底池赔率和理由；翻前结果里可以点“查看完整范围”核对起手牌表。</li>
+            </ol>
+          </article>
+
+          <article class="card guide-card">
+            <h3>指标是什么意思</h3>
+            <ul>
+              <li><b>权益</b>：模拟中你最终赢下底池的比例；平局按赢家数分摊。</li>
+              <li><b>底池赔率 / 所需权益</b>：跟注额 ÷ 跟注后的总底池。权益高于它，跟注在摊牌意义上是 +EV。</li>
+              <li><b>跟注 EV</b>：假设立刻摊牌、不再有后续下注时的简化值，用来比较跟注和弃牌。</li>
+              <li><b>SPR</b>：有效筹码 ÷ 底池。数值越小，越接近“把筹码打光”。</li>
+            </ul>
+          </article>
+
+          <article class="card guide-card wide">
+            <h3>对手范围怎么写</h3>
+            <p>多个条目用逗号或空格分隔。例如：<code>JJ+, AQs+, AKo, KQs</code>。也可以直接填 <code>any</code> 表示任意两张牌。</p>
+            <ul class="range-syntax">
+              <li><code>AA</code>：一对 A；<code>JJ+</code>：JJ 到 AA；<code>22-TT</code>：22 到 TT。</li>
+              <li><code>AQs</code>：同花；<code>AKo</code>：非同花；<code>AK</code>：两种都包含。</li>
+              <li><code>ATs+</code>：ATs、AJs、AQs、AKs；<code>A5s-</code>：A5s、A4s、A3s、A2s。</li>
+              <li><code>T9s+</code>：连续牌同时上移：T9s、JTs、QJs、KQs、AKs。</li>
+              <li><code>A2s-A5s</code>：同高牌的区间；<code>54s-T9s</code>：连续牌区间。</li>
+              <li><code>AhKd</code>：只包含 A♥ K♦ 这一种具体花色组合。</li>
+            </ul>
+          </article>
+
+          <article class="card guide-card">
+            <h3>翻前范围</h3>
+            <p>“起手牌表”是 100BB 现金局、6/9 人桌的常见参考范围，按位置和面对的行动区分，不是唯一正确答案。对手位置会按翻前行动顺序过滤：面对加注时，加注者在你之前；面对 3bet 时，3bet 者在你之后。</p>
+            <p>实际面对 2.5BB 开池和面对 3bet 时，请在“对手下注 / 需跟注”里填上对手的加注额，这样底池赔率和跟注 EV 才有意义。</p>
+          </article>
+
+          <article class="card guide-card">
+            <h3>翻后建议的逻辑</h3>
+            <p>翻前优先采用参考范围；翻后把模拟权益和底池赔率比较，再用价值下注 / 加注门槛、听牌半诈唬、多人底池调整等启发式规则给出建议。</p>
+            <p>听牌补牌数按单一牌型计算；同时有同花和顺子听牌时，补牌可能重叠。</p>
+          </article>
+
+          <article class="card guide-card wide">
+            <h3>限制与提醒</h3>
+            <ul>
+              <li>这是蒙特卡洛模拟 + 规则启发式，不是 GTO 求解器；没有完整考虑未来几条街的下注博弈、位置细化、对手倾向和 ICM。</li>
+              <li>对手范围由你估计；所有对手默认使用同一个范围独立抽样。范围设置得越接近实际，结果越可靠。</li>
+              <li>“跟注 EV”是摊牌近似，隐含赔率、反向隐含赔率和后续下注都会改变真实决策。</li>
+              <li>短筹码、锦标赛、多人全下等场景需要更专门的分析，参考范围只按 100BB 现金局整理。</li>
+              <li>本工具仅用于学习、复盘和朋友间的娱乐参考；请不要用于任何违反线上平台规则的操作。请理性游戏。</li>
+            </ul>
+          </article>
+
+          <article class="card guide-card wide">
+            <h3>本地与隐私</h3>
+            <p>所有计算都在你的浏览器里完成，不需要联网，也不会把牌局发送到任何地方。牌局记录保存在浏览器的 localStorage 中；清理浏览器数据或换设备会丢失，建议用“导出 JSON”备份。</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>德州之王 · 本地策略教练 · 数据只保存在你的浏览器</p>
+      <p>仅供学习与朋友间娱乐参考，请理性游戏并遵守平台规则。</p>
+    </footer>
+  </div>
+
+  <!-- 选牌弹窗 -->
+  <div class="modal-backdrop hidden" id="cardPicker" role="dialog" aria-modal="true" aria-labelledby="pickerTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h3 id="pickerTitle">选择一张牌</h3>
+          <p id="pickerSubtitle">已使用的牌会变灰。</p>
+        </div>
+        <button type="button" class="icon-btn" id="pickerClose" aria-label="关闭选牌">×</button>
+      </div>
+      <div class="picker-scroll">
+        <div class="picker-grid" id="pickerGrid"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn ghost small hidden" id="pickerClear">清除这张牌</button>
+        <span class="hint">点击一张牌；按 Esc 关闭。</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/engine.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/advisor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
